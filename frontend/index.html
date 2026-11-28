@@ -2,18 +2,20 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Teacher Timetable Optimizer</title>
-    <style>
-        body { font-family: sans-serif; padding: 20px; }
-        #results { margin-top: 20px; padding: 10px; background: #f4f4f4; white-space: pre-wrap; }
-    </style>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <h1>Timetable Optimizer</h1>
-    <p>Submit teacher, room, and course constraints to the solver.</p>
-    <button id="optimizeBtn">Generate Schedule</button>
+    <p>Edit the teachers, rooms and courses below, then generate a schedule.</p>
+    <textarea id="input" spellcheck="false" aria-label="Problem input (JSON)"></textarea>
+    <div class="actions">
+        <button id="optimizeBtn">Generate Schedule</button>
+        <button id="resetBtn" type="button">Reset sample</button>
+    </div>
     <div id="results">Awaiting input...</div>
-    
+
     <script src="script.js"></script>
 </body>
 </html>
