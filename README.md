@@ -88,18 +88,23 @@ The repo is set up for Vercel's FastAPI support (GitHub integration or `vercel` 
   automatically. Tables are created on the first database request, because serverless
   hosts may skip startup hooks.
 - **Python:** `.python-version` pins 3.12, which the pinned OR-Tools wheels support.
-- **Database:** Vercel's filesystem is temporary, so use Postgres. Create a free
-  [Neon](https://neon.tech) or Vercel Postgres database and set the project environment
-  variable `DATABASE_URL` (the `postgres://…` URL the provider gives; it is converted to the
-  psycopg driver automatically). Without it the app still starts, but uses a throwaway SQLite
-  file in `/tmp`, and data disappears between instances.
+- **Database:** Vercel's filesystem is temporary, so use Postgres from Vercel Storage:
+  1. In the backend project open **Storage → Create Database → Neon (Serverless Postgres)**,
+     pick the free plan, and connect it to the project (Production, Preview, Development).
+  2. Vercel adds `DATABASE_URL` to the project's environment variables. `database.py` reads
+     it, converts it to the psycopg driver, and disables prepared statements so Neon's
+     pooled (PgBouncer) URL works. Tables are created on the first request.
+  3. Redeploy the backend so the variable takes effect.
+
+  Without `DATABASE_URL` the app still starts, but uses a throwaway SQLite file in `/tmp`,
+  and data disappears between instances.
 - **Optimization:** use the synchronous `POST /api/scenarios/{id}/optimize`. The `?async=true`
   job mode keeps jobs in memory, which doesn't survive serverless instances; it is meant for
   Docker or local runs. The frontend uses the synchronous call.
 - `.vercelignore` keeps tests, the benchmark and Docker files out of the function bundle.
 
-Then set the frontend's `VITE_API_BASE` to the deployed backend URL, e.g.
-`https://teacher-timeline-optimizer.vercel.app`.
+Live backend: https://teacher-timeline-optimizer.vercel.app (API docs at `/docs`). The
+frontend repo's `.env.production` already points `VITE_API_BASE` there.
 
 Locally, without `DATABASE_URL`, the backend uses SQLite at `timetable.db` in the repo root
 (or the path in `TIMETABLE_DB`).

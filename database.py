@@ -16,6 +16,18 @@ def _normalize_db_url(url: str) -> str:
     return url
 
 
+def _postgres_engine_kwargs() -> dict:
+    return {
+        "pool_pre_ping": True,   # serverless connections go stale between invocations
+        "pool_size": 1,
+        "max_overflow": 2,
+        "pool_recycle": 300,
+        # Neon/Vercel Postgres URLs usually go through PgBouncer in transaction mode,
+        # where psycopg's automatic server-side prepared statements can collide.
+        "connect_args": {"prepare_threshold": None},
+    }
+
+
 def _default_sqlite_path() -> str:
     explicit = os.environ.get("TIMETABLE_DB")
     if explicit:
@@ -31,13 +43,7 @@ def _default_sqlite_path() -> str:
 DATABASE_URL = os.environ.get("DATABASE_URL")
 
 if DATABASE_URL:
-    engine = create_engine(
-        _normalize_db_url(DATABASE_URL),
-        pool_pre_ping=True,   # serverless connections go stale between invocations
-        pool_size=1,
-        max_overflow=2,
-        pool_recycle=300,
-    )
+    engine = create_engine(_normalize_db_url(DATABASE_URL), **_postgres_engine_kwargs())
 else:
     DB_PATH = _default_sqlite_path()
     engine = create_engine(
