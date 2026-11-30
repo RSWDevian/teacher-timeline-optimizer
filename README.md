@@ -80,6 +80,29 @@ docker compose up --build
 # backend: http://localhost:8000/docs
 ```
 
+## Deploying on Vercel
+
+The repo is set up for Vercel's FastAPI support (GitHub integration or `vercel` CLI):
+
+- **Entrypoint:** root `index.py` puts `backend/` on the import path and exposes `app`.
+  It also creates the tables at cold start.
+- **Python:** `.python-version` pins 3.12, which the pinned OR-Tools wheels support.
+- **Database:** Vercel's filesystem is temporary, so use Postgres. Create a free
+  [Neon](https://neon.tech) or Vercel Postgres database and set the project environment
+  variable `DATABASE_URL` (the `postgres://…` URL the provider gives; it is converted to the
+  psycopg driver automatically). Without it the app still starts, but uses a throwaway SQLite
+  file in `/tmp`, and data disappears between instances.
+- **Optimization:** use the synchronous `POST /api/scenarios/{id}/optimize`. The `?async=true`
+  job mode keeps jobs in memory, which doesn't survive serverless instances; it is meant for
+  Docker or local runs. The frontend uses the synchronous call.
+- `.vercelignore` keeps tests, the benchmark and Docker files out of the function bundle.
+
+Then set the frontend's `VITE_API_BASE` to the deployed backend URL, e.g.
+`https://teacher-timeline-optimizer.vercel.app`.
+
+Locally nothing changes: without `DATABASE_URL`, the backend uses SQLite at
+`backend/timetable.db` (or `TIMETABLE_DB`).
+
 ## API overview
 
 | Method | Path | Purpose |

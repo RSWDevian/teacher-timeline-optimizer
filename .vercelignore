@@ -1,0 +1,10 @@
+# Keep the Vercel function bundle small (ortools is large)
+backend/tests/
+backend/benchmark.py
+backend/Dockerfile
+docker-compose.yml
+.github/
+.venv/
+**/__pycache__/
+*.db
+teacher-timeline-optimizer-frontend/

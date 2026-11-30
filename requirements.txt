@@ -5,3 +5,4 @@ ortools==9.8.3296
 sqlalchemy==2.1.8
 pytest==9.2.0
 httpx==0.24.1
+psycopg[binary]>=3.2

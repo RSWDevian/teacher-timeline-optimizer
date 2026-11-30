@@ -1,16 +1,49 @@
+import logging
 import os
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 
-DB_PATH = os.environ.get(
-    "TIMETABLE_DB",
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), "timetable.db"),
-)
-engine = create_engine(
-    f"sqlite:///{DB_PATH}",
-    connect_args={"check_same_thread": False},
-)
+log = logging.getLogger(__name__)
+
+
+def _normalize_db_url(url: str) -> str:
+    """Make provider URLs (Neon, Vercel Postgres, Heroku…) usable by SQLAlchemy + psycopg 3."""
+    url = url.strip()
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
+def _default_sqlite_path() -> str:
+    explicit = os.environ.get("TIMETABLE_DB")
+    if explicit:
+        return explicit
+    if os.environ.get("VERCEL"):
+        # The deployment filesystem is read-only except /tmp. Data here is temporary
+        # and per-instance, so set DATABASE_URL for real use.
+        log.warning("DATABASE_URL is not set on Vercel; using temporary SQLite in /tmp.")
+        return "/tmp/timetable.db"
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "timetable.db")
+
+
+DATABASE_URL = os.environ.get("DATABASE_URL")
+
+if DATABASE_URL:
+    engine = create_engine(
+        _normalize_db_url(DATABASE_URL),
+        pool_pre_ping=True,   # serverless connections go stale between invocations
+        pool_size=1,
+        max_overflow=2,
+        pool_recycle=300,
+    )
+else:
+    DB_PATH = _default_sqlite_path()
+    engine = create_engine(
+        f"sqlite:///{DB_PATH}",
+        connect_args={"check_same_thread": False},
+    )
 
 SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False)
 Base = declarative_base()
