@@ -3,9 +3,12 @@
 Automated academic timetabling: given teachers, rooms, class groups, courses and
 preferences, a **constraint-programming solver (Google OR-Tools CP-SAT)** computes an
 optimized weekly schedule that respects all hard constraints and minimizes a weighted
-soft-objective. A **FastAPI** backend exposes the solver and a scenario database, and a
-**React + Vite + Tailwind** frontend provides full CRUD, live optimization and an
-interactive timetable grid.
+soft-objective. This repo is the **FastAPI** backend: it exposes the solver and a scenario
+database over a REST API.
+
+The web UI (React + Vite + Mantine: scenario CRUD, live optimization, interactive timetable
+grid, run comparison) lives in a separate repo, [teacher-timeline-optimizer-frontend](https://github.com/RSWDevian/teacher-timeline-optimizer-frontend), and is
+deployed separately. It talks to this API through its `VITE_API_BASE` setting.
 
 ## Features
 
@@ -37,10 +40,10 @@ interactive timetable grid.
 
 ```
 ┌────────────────────────────┐        ┌──────────────────────────────────┐
-│  React + Vite + Tailwind   │  /api  │  FastAPI (uvicorn)               │
-│  frontend/                 │ ─────▶ │   ├─ /api/optimize  (stateless)  │
-│  scenario CRUD · forms     │ proxy  │   ├─ /api/scenarios CRUD         │
-│  timetable grid · jobs     │        │   ├─ /api/scenarios/{id}/optimize│
+│  Frontend (separate repo)  │  HTTPS │  FastAPI (uvicorn)  — this repo  │
+│  React + Vite + Mantine    │ ─────▶ │   ├─ /api/optimize  (stateless)  │
+│  Vercel / Netlify          │  /api  │   ├─ /api/scenarios CRUD         │
+│  VITE_API_BASE → this API  │        │   ├─ /api/scenarios/{id}/optimize│
 └────────────────────────────┘        │   ├─ /api/jobs/{id}  (async)     │
                                       │   └─ solver.py  ── CP-SAT model  │
                                       │  SQLAlchemy ORM                  │
@@ -53,9 +56,9 @@ interactive timetable grid.
 | Solver | Python, Google OR-Tools CP-SAT (parallel search) |
 | API | FastAPI, pydantic v2, background tasks + in-memory job registry |
 | Persistence | SQLAlchemy 2.x ORM, SQLite |
-| Frontend | React 19, Vite 8, Tailwind CSS 4 |
+| Frontend | Separate repo: [teacher-timeline-optimizer-frontend](https://github.com/RSWDevian/teacher-timeline-optimizer-frontend) |
 | Tests | pytest (solver + API + persistence), CI via GitHub Actions |
-| Deployment | Docker + docker-compose (nginx serves the frontend, proxies `/api`) |
+| Deployment | Docker + docker-compose (backend only; CORS allows the separately hosted UI) |
 
 ## Running locally
 
@@ -67,21 +70,14 @@ python -m venv .venv
 cd backend && ../.venv/bin/uvicorn app:app --reload   # API on http://127.0.0.1:8000
 ```
 
-Frontend (Node 22+):
-
-```bash
-cd frontend
-npm install
-npm run dev            # UI on http://localhost:5173 (proxies /api to :8000)
-```
-
-Open http://localhost:5173, click **Load demo data**, then **Optimize schedule**.
+Frontend: clone [teacher-timeline-optimizer-frontend](https://github.com/RSWDevian/teacher-timeline-optimizer-frontend) and follow its README
+(`npm install && npm run dev`, then http://localhost:5174, which proxies `/api` to :8000).
 
 ## Running with Docker
 
 ```bash
 docker compose up --build
-# frontend: http://localhost:5173   backend: http://localhost:8000/docs
+# backend: http://localhost:8000/docs
 ```
 
 ## API overview
@@ -132,13 +128,8 @@ Numbers vary by machine; run the script yourself for your hardware.
 │   ├── api_scenarios.py  # scenarios CRUD + async optimize + jobs + schedules router
 │   ├── benchmark.py      # synthetic benchmark harness
 │   └── tests/            # pytest suite
-├── frontend/
-│   └── src/
-│       ├── App.jsx               # layout, scenario state, optimize flow
-│       ├── api.js                # REST client, job polling, exports
-│       └── components/           # EntityEditor, TimetableGrid, SchedulesPanel, ...
 ├── docker-compose.yml
-└── .github/workflows/ci.yml      # pytest + frontend build on push/PR
+└── .github/workflows/ci.yml      # pytest on push/PR
 ```
 
 ## Roadmap ideas

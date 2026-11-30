@@ -103,6 +103,9 @@ def test_optimize_scenario_saves_schedule(client):
         full = client.get(f"/api/scenarios/{sid}/schedules/{result['schedule_id']}").json()
         assert full["schedule"] == result["schedule"]
         assert all(e["class_group"] == "g1" for e in full["schedule"])
+        # Independent checker runs on scenario optimizes and is kept with the saved run.
+        assert result["violations"] == []
+        assert full["stats"]["violations"] == []
 
         # Run again -> second saved schedule
         client.post(f"/api/scenarios/{sid}/optimize")

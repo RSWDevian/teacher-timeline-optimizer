@@ -18,6 +18,7 @@ from models import (
     Teacher,
 )
 from solver import solve_timetable
+from checker import validate_schedule
 
 router = APIRouter(prefix="/api")
 
@@ -189,6 +190,20 @@ def _solver_inputs(scenario: db_models.Scenario):
     return teachers, rooms, courses, groups, prefs
 
 
+def _solve_and_check(scenario: db_models.Scenario) -> dict:
+    """Solve, then re-check the schedule with the independent checker.
+
+    Violations go in both the response and the saved stats, so saved runs keep them.
+    """
+    teachers, rooms, courses, groups, prefs = _solver_inputs(scenario)
+    result = solve_timetable(teachers, rooms, courses, groups, prefs)
+    if result["status"] == "success":
+        violations = validate_schedule(result["schedule"], teachers, rooms, courses, groups)
+        result["violations"] = violations
+        result.setdefault("stats", {})["violations"] = violations
+    return result
+
+
 def _save_schedule(db: Session, scenario: db_models.Scenario, result: dict) -> db_models.SavedSchedule:
     count = db.query(db_models.SavedSchedule).filter_by(scenario_id=scenario.id).count()
     saved = db_models.SavedSchedule(
@@ -229,8 +244,7 @@ def _run_optimization_job(scenario_id: int, job_id: str):
         if not scenario:
             _set_job(job_id, status="failed", error=f"Scenario {scenario_id} not found.")
             return
-        teachers, rooms, courses, groups, prefs = _solver_inputs(scenario)
-        result = solve_timetable(teachers, rooms, courses, groups, prefs)
+        result = _solve_and_check(scenario)
         response = {"result": result}
         if result["status"] == "success":
             saved = _save_schedule(db, scenario, result)
@@ -299,8 +313,7 @@ def optimize_scenario(scenario_id: int, background: BackgroundTasks,
         _set_job(job_id, scenario_id=scenario_id)
         background.add_task(_run_optimization_job, scenario_id, job_id)
         return {"status": "accepted", "job_id": job_id}
-    teachers, rooms, courses, groups, prefs = _solver_inputs(scenario)
-    result = solve_timetable(teachers, rooms, courses, groups, prefs)
+    result = _solve_and_check(scenario)
     response = dict(result)
     if result["status"] == "success":
         saved = _save_schedule(db, scenario, result)

@@ -6,3 +6,6 @@ __pycache__/
 timetable.db
 node_modules/
 dist/
+
+# Frontend lives in its own repo: RSWDevian/teacher-timeline-optimizer-frontend
+teacher-timeline-optimizer-frontend/
