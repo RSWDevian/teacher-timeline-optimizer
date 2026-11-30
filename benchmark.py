@@ -1,6 +1,6 @@
 """Benchmark the CP-SAT solver on synthetic scenarios of increasing size.
 
-Run from the backend directory:  python benchmark.py
+Run from the repo root:  python benchmark.py
 """
 
 import random

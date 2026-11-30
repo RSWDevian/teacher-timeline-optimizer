@@ -49,12 +49,21 @@ SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False)
 Base = declarative_base()
 
 
+_initialized = False
+
+
 def init_db():
+    global _initialized
     import db_models  # noqa: F401  (registers model metadata)
     Base.metadata.create_all(bind=engine)
+    _initialized = True
 
 
 def get_db():
+    # Serverless hosts (Vercel) may not run FastAPI startup hooks, so make sure the
+    # tables exist on first use. create_all is idempotent; this runs once per process.
+    if not _initialized:
+        init_db()
     db = SessionLocal()
     try:
         yield db

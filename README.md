@@ -23,7 +23,7 @@ deployed separately. It talks to this API through its `VITE_API_BASE` setting.
   - spread a course's sessions across the week (≤ 1 per day preferred)
   - balance weekly load across teachers
   - keep each course with a single teacher (continuity)
-- **Independent checker** — `backend/checker.py` re-validates every hard constraint on
+- **Independent checker** — `checker.py` re-validates every hard constraint on
   the returned schedule without using the solver model; `/api/optimize` returns the
   result as `violations` (always `[]` for a correct solver).
 - **Infeasibility explanations** — when no schedule exists, the API reports which
@@ -67,7 +67,7 @@ Backend (Python 3.12, venv recommended):
 ```bash
 python -m venv .venv
 .venv/bin/pip install -r requirements.txt
-cd backend && ../.venv/bin/uvicorn app:app --reload   # API on http://127.0.0.1:8000
+.venv/bin/uvicorn app:app --reload   # API on http://127.0.0.1:8000 (run from the repo root)
 ```
 
 Frontend: clone [teacher-timeline-optimizer-frontend](https://github.com/RSWDevian/teacher-timeline-optimizer-frontend) and follow its README
@@ -84,8 +84,9 @@ docker compose up --build
 
 The repo is set up for Vercel's FastAPI support (GitHub integration or `vercel` CLI):
 
-- **Entrypoint:** root `index.py` puts `backend/` on the import path and exposes `app`.
-  It also creates the tables at cold start.
+- **Entrypoint:** `app.py` at the repo root exposes `app`, which Vercel detects
+  automatically. Tables are created on the first database request, because serverless
+  hosts may skip startup hooks.
 - **Python:** `.python-version` pins 3.12, which the pinned OR-Tools wheels support.
 - **Database:** Vercel's filesystem is temporary, so use Postgres. Create a free
   [Neon](https://neon.tech) or Vercel Postgres database and set the project environment
@@ -100,8 +101,8 @@ The repo is set up for Vercel's FastAPI support (GitHub integration or `vercel` 
 Then set the frontend's `VITE_API_BASE` to the deployed backend URL, e.g.
 `https://teacher-timeline-optimizer.vercel.app`.
 
-Locally nothing changes: without `DATABASE_URL`, the backend uses SQLite at
-`backend/timetable.db` (or `TIMETABLE_DB`).
+Locally, without `DATABASE_URL`, the backend uses SQLite at `timetable.db` in the repo root
+(or the path in `TIMETABLE_DB`).
 
 ## API overview
 
@@ -120,12 +121,12 @@ Interactive docs: `http://localhost:8000/docs`.
 ## Testing
 
 ```bash
-.venv/bin/python -m pytest backend/tests -q     # solver, checker, API, persistence
+.venv/bin/python -m pytest tests -q     # solver, checker, API, persistence
 ```
 
 ## Benchmarks
 
-`backend/benchmark.py` generates synthetic scenarios at increasing scale
+`benchmark.py` generates synthetic scenarios at increasing scale
 (deterministic, seeded) and times a full solve on one machine (28 cores, default
 preference weights, 60 s limit):
 
@@ -141,17 +142,17 @@ Numbers vary by machine; run the script yourself for your hardware.
 ## Project structure
 
 ```
-├── backend/
-│   ├── app.py            # FastAPI app, stateless /api/optimize, lifespan
-│   ├── models.py         # pydantic request models + Preferences
-│   ├── solver.py         # CP-SAT model: hard constraints, soft objective, explanations
-│   ├── checker.py        # independent re-check of every hard constraint on a schedule
-│   ├── database.py       # SQLite engine / session / init
-│   ├── db_models.py      # ORM: Scenario, TeacherRow, ..., SavedSchedule
-│   ├── api_scenarios.py  # scenarios CRUD + async optimize + jobs + schedules router
-│   ├── benchmark.py      # synthetic benchmark harness
-│   └── tests/            # pytest suite
-├── docker-compose.yml
+├── app.py            # FastAPI app (Vercel entrypoint), stateless /api/optimize
+├── models.py         # pydantic request models + Preferences
+├── solver.py         # CP-SAT model: hard constraints, soft objective, explanations
+├── checker.py        # independent re-check of every hard constraint on a schedule
+├── database.py       # SQLite (local) or Postgres via DATABASE_URL; session / init
+├── db_models.py      # ORM: Scenario, TeacherRow, ..., SavedSchedule
+├── api_scenarios.py  # scenarios CRUD + optimize + jobs + schedules router
+├── benchmark.py      # synthetic benchmark harness
+├── tests/            # pytest suite
+├── requirements.txt · .python-version · .vercelignore
+├── Dockerfile · docker-compose.yml
 └── .github/workflows/ci.yml      # pytest on push/PR
 ```
 
